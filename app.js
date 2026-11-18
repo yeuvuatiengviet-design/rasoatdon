@@ -231,6 +231,7 @@ function parseOcr(text) {
   const cd = [];
   let inCd = false;
   let thayCd = false;
+  const ngoac = {d: 0};
   for (let i = 0; i < lines.length; i++) {                           // chẩn đoán có thể nằm trước hoặc sau bảng thuốc tùy mẫu đơn
     const u = U[i];
     if (thayCd && (/(thuoc dieu tri|ten thuoc|^stt\b|^\d{1,2}\s*[.)]?\s+\S.*\d\s*(mg|ml|g)\b)/.test(u) || RX_KET.test(u))) break;
@@ -239,7 +240,8 @@ function parseOcr(text) {
     if (!inCd) continue;
     const isMa = /^\W*(ma\s*)?\W?[il1|]?cd\b/.test(u);
     if (!isMa) cd.push(lines[i].replace(/^.{0,4}h[aâ]n\s*đo[aá]n\s*[:.]?/i, "").replace(/^(Chẩn đoán|Chan doan)\s*[:.]?/i, "").trim());
-    for (const tok of (isMa ? lines[i].replace(/^.*?[CС]D\s*-?\s*1?0?\s*[:.;]?/i, " ") : lines[i]).split(/[\s;:()\[\],-]+/)) { const c = kiemIcd(fixIcd(tok.replace(/\.$/, ""))); if (c && !out.icd_chinh.includes(c) && !out.icd_kem.includes(c)) (out.icd_chinh.length ? out.icd_kem : out.icd_chinh).push(c); }
+    if (isMa) ngoac.d = 0;
+    for (const tok of boNgoac(isMa ? lines[i].replace(/^.*?[CС]D\s*-?\s*1?0?\s*[:.;]?/i, " ") : lines[i], ngoac).split(/[\s;:()\[\],-]+/)) { const c = kiemIcd(fixIcd(tok.replace(/\.$/, ""))); if (c && !out.icd_chinh.includes(c) && !out.icd_kem.includes(c)) (out.icd_chinh.length ? out.icd_kem : out.icd_chinh).push(c); }
   }
   out.chan_doan = suaChu(cd.join(" ")).replace(/\(\s*\)/g, "").replace(/\b[A-Z1l][0-9OIl]{2}(?:\.\d{1,2})?\b\s*[-–:]?\s*/g, "").replace(/\s{2,}/g, " ").trim().slice(0, 300);
   if (out.chan_doan.replace(/[^A-Za-zÀ-ỹ]/g, "").length < 6) out.chan_doan = tenIcd([...out.icd_chinh, ...out.icd_kem]).join("; ");   // không đọc được chữ → lấy tên ICD chuẩn
@@ -382,8 +384,20 @@ function fillForm(don, nguon) {
   (don.thuoc || []).forEach(drugRow); if (!(don.thuoc || []).length) drugRow();
   $("src").textContent = nguon; gianHet();
 }
+/* Phần trong ngoặc ( ) [ ] là ghi chú mã dao găm/hoa thị của ICD-10, không phải mã bệnh của BN:
+   "H36.0* - Bệnh lý võng mạc ĐTĐ (E10-E14 với ký tự thứ tư chung là .3†)" -> chỉ lấy H36.0. st.d giữ trạng thái ngoặc mở qua nhiều dòng OCR; ';' kết thúc ngoặc bị mất. */
+function boNgoac(s, st = {d: 0}) {
+  let o = "";
+  for (const ch of String(s || "")) {
+    if (ch === "(" || ch === "[") { st.d++; o += " "; continue; }
+    if ((ch === ")" || ch === "]") && st.d) { st.d--; o += " "; continue; }
+    if (ch === ";") st.d = 0;
+    o += st.d ? " " : ch;
+  }
+  return o;
+}
 function readForm() {
-  const icds = s => (s.toUpperCase().match(/[A-Z]\d{2}(?:\.\d{1,2})?/g) || []);
+  const icds = s => (boNgoac(s.toUpperCase()).match(/[A-Z]\d{2}(?:\.\d{1,2})?/g) || []);
   const num = s => { const v = parseFloat(String(s).replace(",", ".")); return isNaN(v) ? null : v; };
   return {tuoi: num($("tuoi").value), ngay: $("ngay").value.trim(), icd_chinh: icds($("icd1").value), icd_kem: icds($("icd2").value),
     chan_doan: $("cdoan").value.trim(), loi_dan: $("loidan").value.trim(), ngay_hen: $("ngayhen").value.trim(),
