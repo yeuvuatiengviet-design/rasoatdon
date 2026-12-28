@@ -753,6 +753,7 @@ if __name__ == "__main__":
     ap.add_argument("--bao-cao", required=True)
     ap.add_argument("--danh-muc", default=os.path.join(REF, "Danh_muc_thong_tin_thuoc.xlsx"), help="mặc định: references/")
     ap.add_argument("--quy-tac", default=os.path.join(REF, "Bang_tra_cuu_ra_soat.xlsx"), help="mặc định: references/ (sheet Thuoc_HDSD)")
+    
     ap.add_argument("--out", required=True)
     ap.add_argument("--thoi-diem", default=TD.BANG_MAC_DINH, help="bảng thời điểm dùng thuốc (mặc định: references/Thoi_diem_dung_thuoc.xlsx)")
     ap.add_argument("--ghi-chu", default=os.path.join(REF, "Ghi_chu_DS.xlsx"), help="quy tắc nhận xét DS riêng (tùy chọn)")
